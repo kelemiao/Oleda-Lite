@@ -36,6 +36,6 @@ Lite 去掉了内置的第三方 Xaero 地图 jar（`libs/*.jar` 不随源码分
 ## 说明
 
 - 本仓库是 Lite 轻量版源码：保留本地飞行、GTA 转场、`/xtp`、结构索引与 `/xfind` 等；不含标准版的选点界面、设置界面、Modern UI / Arc3D 等模块。
-- 仓库不包含构建产物、运行日志、IDE/Gradle 缓存，也不包含加密运行数据包 `worldgen.xfg`、`waypoints.bin`、`waypoints.meta.json` 及其密钥；这些文件本就在发布构建的 `processResources` 中排除，运行时数据由服务器会话按授权下发。测试中需要真实数据包的用例在缺少密钥时会自动跳过。
+- 仓库不包含构建产物、运行日志、IDE/Gradle 缓存，也不包含加密运行数据包 `worldgen.xfg`、`waypoints.bin`、`waypoints.meta.json` 及其密钥；这些文件本就在发布构建的 `processResources` 中排除，运行时数据由服务器会话按授权下发。测试中需要真实数据包的用例在数据包或密钥缺失时会自动跳过。
 - 许可证（来自 `fabric.mod.json`）：`CC0-1.0 AND LGPL-3.0-or-later AND BSD-3-Clause`。第三方组件与字体的许可证见各版本目录下的 `src/main/resources/META-INF/licenses/`、`src/main/resources/BARITONE-LICENSE-LGPL3`、`src/main/resources/assets/oleda/font/` 及相关文件。
 - 问题反馈与发布信息请以项目维护者发布为准。

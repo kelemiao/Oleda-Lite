@@ -1,17 +1,22 @@
 package cn.oleda.find;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /** 临时诊断:倒出内嵌数据的结构分类分布(分类→叶子→实例数)。 */
 class CatalogDumpTest {
 
 	@Test
 	void dumpCatalogDistribution() throws Exception {
-		try (InputStream in = OfflinePackageCodec.open(java.nio.file.Path.of("src/main/resources/assets/oleda/worldgen.xfg"), TestPackages.dataKeyOrSkip())) {
+		Path source = Path.of("src/main/resources/assets/oleda/worldgen.xfg");
+		Assumptions.assumeTrue(Files.isRegularFile(source), "未提供真实离线数据包，跳过");
+		try (InputStream in = OfflinePackageCodec.open(source, TestPackages.dataKeyOrSkip())) {
 			WorldgenData d = WorldgenData.load(in);
 			try (InputStream nin = OledaFind.class.getResourceAsStream("/assets/oleda/names.json")) {
 				StructureNames sn = StructureNames.load(new InputStreamReader(nin, StandardCharsets.UTF_8));

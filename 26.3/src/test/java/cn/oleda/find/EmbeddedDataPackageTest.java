@@ -20,6 +20,7 @@ class EmbeddedDataPackageTest {
     @Test
     void externalWorldgenPackageDecryptsAndParses() throws Exception {
         var path=java.nio.file.Path.of("src/main/resources/assets/oleda/worldgen.xfg");
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.isRegularFile(path), "未提供真实离线数据包，跳过");
         try (InputStream in = OfflinePackageCodec.open(path, TestPackages.dataKeyOrSkip())) {
             WorldgenData d = WorldgenData.load(in);
             assertTrue(d.totalStructures() > 1000, "真实结构数据量异常");
