@@ -1,0 +1,17 @@
+.gradle/
+build/
+run/
+tmp-api2/
+*.log
+libs/*.jar
+# 2026-10-25 失败版源码备份（1.12.5 现场，仅供比对，不进库）
+.tmp-1125-bad/
+# 自动化白空间验收用的临时目录
+.tmp-*/
+
+
+# 2026-12-12 清理：运行日志、临时目录与 agent 工作目录不入库
+logs/
+.tmp/
+__pycache__/
+.claude/

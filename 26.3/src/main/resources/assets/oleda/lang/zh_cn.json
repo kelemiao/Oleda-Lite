@@ -1,0 +1,12 @@
+{
+  "gui.oleda.void.hint": "滚轮或按住左键拖动切行 · 双击传送 · 右键返回 · %s 或 Esc 离开",
+  "key.categories.oleda.main": "欧乐达：通用",
+  "key.keyboard.grave.accent": "·",
+  "key.oleda.phigros_menu": "点位选择面板（默认 ·，可在按键控制中重绑定）",
+  "key.oleda.realtime_scan": "实时扫描（开关）",
+  "key.oleda.settings": "设置界面",
+  "key.oleda.local_flight_abort": "中断本地飞行任务",
+  "key.oleda.riptide_firework": "激流烟花模式（开关）",
+  "message.oleda.riptide_firework.on": "激流烟花：已开启，按使用键释放冲量",
+  "message.oleda.riptide_firework.off": "激流烟花：已关闭，恢复原版操作"
+}

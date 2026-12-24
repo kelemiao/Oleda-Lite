@@ -1,0 +1,11 @@
+{
+  "gui.oleda.void.hint": "Scroll or hold LMB to drag rows · Double-click to teleport · Right-click to go back · %s or Esc to leave",
+  "key.categories.oleda.main": "Oleda: General",
+  "key.oleda.phigros_menu": "Waypoint panel (default ·; rebindable in Controls)",
+  "key.oleda.realtime_scan": "Realtime scan (toggle)",
+  "key.oleda.settings": "Settings screen",
+  "key.oleda.local_flight_abort": "Abort local flight",
+  "key.oleda.riptide_firework": "Riptide firework mode (toggle)",
+  "message.oleda.riptide_firework.on": "Riptide firework: enabled - use to release each charged impulse",
+  "message.oleda.riptide_firework.off": "Riptide firework: disabled - vanilla controls restored"
+}

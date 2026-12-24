@@ -1,0 +1,200 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'com.gradleup.shadow' version '9.6.1'
+}
+// shade 隐身:内嵌 Baritone 源码与 pinyin4j 重定位到 cn.oleda.find.libs.*(其他 mod 看不见)。
+
+
+// accessWidener 接进 loom（2026-10-14，计划 B）：该文件此前只被 fabric.mod.json 引用 ——
+// 那只在运行时生效，**编译期看不到被放开的成员**。接上之后 KeyMapping.key（当前绑定键）
+// 才能在代码里读；发布产物由 loom 负责把字段访问重映射到 intermediary。
+loom {
+	accessWidenerPath = file("src/main/resources/oleda.accesswidener")
+}
+
+repositories {
+	mavenCentral()
+	// 官方 Xaero 真 Fabric jar（本地 flatDir）：loom 会按 mod 依赖重映射（intermediary→dev 名）
+	flatDir {
+		dirs = ['libs']
+	}
+}
+
+configurations {
+	// shade:合并进最终 jar 的第三方库(包名重定位后其他 mod 不可见)
+	shade
+}
+
+dependencies {
+	compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.4"
+
+	implementation "org.tukaani:xz:1.10"
+	shade("org.tukaani:xz:1.10") { transitive = false }
+	// Pure Java lossless WebP decoder; used only when creating the encrypted local PNG cache.
+	implementation "com.twelvemonkeys.imageio:imageio-webp:3.15.3"
+	shade "com.twelvemonkeys.imageio:imageio-webp:3.15.3"
+
+	// Lite: Modern UI / Arc3D text layout is not bundled (selector, settings and popups are gone).
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// Fabric API：客户端命令（fabric-command-api-v2）与 tick 事件
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// 中文结构名的拼音检索；include 将依赖一并打入最终 mod jar。
+	implementation("com.belerweb:pinyin4j:2.5.1")
+	shade("com.belerweb:pinyin4j:2.5.1") { transitive = false }
+
+	// Xaero 官方 1.21.11 真 Fabric 构建（CurseForge 文件，class v65=Java21，内嵌 xaerolib）。
+	// 使用 26.4.2/1.44.2：自带官方第三方标点 API（ThirdPartyWaypointManager，25.x 没有）。
+	modCompileOnly "xaero:xaerominimap:26.4.2"
+	modCompileOnly "xaero:xaeroworldmap:1.44.2"
+	// Lite: no in-game settings screen, so no Mod Menu entry point.
+	// Cloth Config 已于 2026-10-23 整体移除：设置界面只有自绘的 Phigros 风格一套，
+	// 不再引入 cloth 依赖、不再 Jar-in-Jar 嵌套、不再声明 cloth-config 依赖。
+
+	// Baritone 源码使用 JSR-305 注解（javax.annotation.Nonnull 等），编译期可见即可。
+	compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+
+	testImplementation "org.junit.jupiter:junit-jupiter:5.12.0"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.12.0"
+	testRuntimeOnly files("libs/xaerominimap-26.4.2.jar", "libs/xaeroworldmap-1.44.2.jar")
+}
+
+tasks.withType(Test).configureEach {
+	useJUnitPlatform()
+	def releasePackage = System.getProperty("xaeroFind.releasePackage")
+	if (releasePackage != null) {
+		systemProperty "xaeroFind.releasePackage", releasePackage
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	// 源码里有大量中文界面字符串：不显式指定 UTF-8，在 GBK 默认的 Windows 上
+	// javac 会按平台编码读源码，编译出的字符串字面量全是乱码（2026-10-23 实测）。
+	it.options.encoding = "UTF-8"
+	it.options.compilerArgs << "-Xlint:deprecation"
+}
+
+tasks.withType(Test).configureEach {
+	systemProperty "file.encoding", "UTF-8"
+}
+
+tasks.withType(JavaExec).configureEach {
+	systemProperty "file.encoding", "UTF-8"
+}
+
+processResources {
+	exclude "assets/oleda/waypoints.bin", "assets/oleda/waypoints.meta.json", "assets/oleda/worldgen.xfg"
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+base {
+	archivesName = 'Oleda-1.21.11'
+}
+
+// shade 隐身:内嵌 Baritone 源码与 pinyin4j 重定位,产物中原包名零残留。
+tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+	configurations = [project.configurations.shade]
+	// Instantiate our private WebP SPI explicitly; do not register it with other mods.
+	exclude 'META-INF/services/javax.imageio.spi.ImageReaderSpi'
+	exclude 'META-INF/services/javax.imageio.spi.ImageInputStreamSpi'
+	exclude 'META-INF/services/javax.imageio.spi.ImageOutputStreamSpi'
+	archiveClassifier.set('shadow')
+	// 中间产物换目录,build/libs 只留 remap 后的最终 jar,免得同步脚本误拿未 remap 的中间件
+	destinationDirectory.set(layout.buildDirectory.dir('shadow'))
+	relocate 'org.tukaani.xz', 'cn.oleda.find.libs.xz'
+	relocate 'com.twelvemonkeys', 'cn.oleda.find.libs.twelvemonkeys'
+	relocate 'baritone', 'cn.oleda.find.libs.baritone'
+	relocate 'net.sourceforge.pinyin4j', 'cn.oleda.find.libs.pinyin4j'
+}
+
+// dev 运行(runClient)补丁:Baritone 的包名重定位只发生在 shadowJar 里,源码树中它仍在
+// baritone.* 下,而 oleda-baritone.mixins.json 写的是重定位后的 cn.oleda.find.libs.baritone.*。
+// 于是 runClient 会在 PREPARE 阶段报 "mixin ... was not found"。这里在跑之前把
+// build/resources 里的那份配置就地改回未重定位的包名 —— 只动中间产物,产物 jar 不受影响。
+tasks.matching { it.name == 'runClient' }.configureEach {
+	doFirst {
+		def f = layout.buildDirectory.file('resources/main/oleda-baritone.mixins.json').get().asFile
+		if (f.exists()) {
+			f.setText(f.getText('UTF-8').replace('cn.oleda.find.libs.baritone.', 'baritone.'), 'UTF-8')
+		}
+	}
+}
+
+tasks.named('remapJar') {
+	dependsOn tasks.named('shadowJar')
+	inputFile.set(tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar).flatMap { it.archiveFile })
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  防篡改:最终 jar 自带完整性清单(assets/oleda/integrity.json)
+//
+//  对 jar 里每个 .class 的**解压后字节**算 sha256,写成清单塞回 jar 自身。
+//  配套三处(同算法,一处变了三处都要跟着变):
+//    · mod 端 IntegrityCheck 启动自检——对不上就不请求服务器会话,只跑降级档;
+//    · 服务端会话挑战 /v1/fast-arrivals/session/attest——随机点名类要哈希,
+//      发布登记脚本在 bot 仓库 scripts/generate-release-manifest.mjs;
+//    · 服务端 gate.attestation = off/warn/enforce 热切策略(默认 warn)。
+//  必须跑在 remap 之后(清单覆盖的是最终产物)。
+// ══════════════════════════════════════════════════════════════════════════
+def writeIntegrityManifest = { File jarFile ->
+	def digest = { byte[] b ->
+		def md = java.security.MessageDigest.getInstance('SHA-256')
+		md.update(b)
+		md.digest().collect { String.format('%02x', it) }.join()
+	}
+	def classes = new java.util.TreeMap<String, String>()
+	def tmp = new File(jarFile.parentFile, jarFile.name + '.tmp')
+	def zf = new java.util.zip.ZipFile(jarFile)
+	try {
+		def out = new java.util.zip.ZipOutputStream(new FileOutputStream(tmp))
+		try {
+			zf.entries().toList().each { e ->
+				if (e.name == 'assets/oleda/integrity.json') return
+				byte[] bytes = zf.getInputStream(e).bytes
+				def ne = new java.util.zip.ZipEntry(e.name)
+				ne.time = e.time
+				out.putNextEntry(ne)
+				out.write(bytes)
+				out.closeEntry()
+				if (e.name.endsWith('.class')) {
+					classes.put(e.name.substring(0, e.name.length() - 6), digest(bytes))
+				}
+			}
+			// 清单必须覆盖 Oleda 自己的类(与 26.x 的生成逻辑一致),否则宁可让构建失败。
+			if (classes.isEmpty() || !classes.containsKey('cn/oleda/find/secure/IntegrityCheck')) {
+				throw new GradleException('failed to index Oleda classes for integrity.json')
+			}
+			def json = groovy.json.JsonOutput.toJson([v: 1, classes: classes])
+			def ie = new java.util.zip.ZipEntry('assets/oleda/integrity.json')
+			ie.time = 315532800000L // 1980-01-01:固定时间戳,重跑产出逐字节稳定(同步脚本按内容跳过)
+			out.putNextEntry(ie)
+			out.write(json.getBytes('UTF-8'))
+			out.closeEntry()
+		} finally { out.close() }
+	} finally { zf.close() }
+	java.nio.file.Files.move(tmp.toPath(), jarFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+	println "[integrity] 已内置完整性清单: " + classes.size() + " 类 -> " + jarFile.name
+}
+
+tasks.register('embedIntegrity') {
+	description = '对最终 jar 生成并内置完整性清单(防篡改自检与服务器挑战共用)'
+	group = 'verification'
+	dependsOn tasks.named('remapJar')
+	doLast {
+		writeIntegrityManifest(tasks.named('remapJar').get().archiveFile.get().asFile)
+	}
+}
+tasks.named('remapJar') { finalizedBy 'embedIntegrity' }
+

@@ -1,0 +1,178 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'com.gradleup.shadow' version '9.6.1'
+}
+
+// 完全内置(shade 隐身):第三方库与内嵌 Baritone 源码全部重定位到 cn.oleda.find.libs.*,
+// 其他 mod 彻底看不见(原包名在产物中不存在)。JiJ 嵌套禁用——嵌套包名不变,仍会冲突。
+
+repositories {
+	mavenCentral()
+	flatDir { dirs = ['libs'] }
+}
+
+configurations {
+	// shade:合并进最终 jar 的第三方库(包名重定位后其他 mod 不可见)
+	shade
+}
+
+dependencies {
+	compileOnly "io.github.llamalad7:mixinextras-fabric:0.5.4"
+
+	implementation "org.tukaani:xz:1.10"
+	shade("org.tukaani:xz:1.10") { transitive = false }
+	// Pure Java lossless WebP decoder; used only when creating the encrypted local PNG cache.
+	implementation "com.twelvemonkeys.imageio:imageio-webp:3.15.3"
+	shade "com.twelvemonkeys.imageio:imageio-webp:3.15.3"
+
+	// Lite: Modern UI / Arc3D text layout is not bundled (selector, settings and popups are gone).
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// 中文结构名的拼音检索；shade 合并进最终 jar(包名重定位,见 shadowJar)。
+	implementation("com.belerweb:pinyin4j:2.5.1")
+	shade("com.belerweb:pinyin4j:2.5.1") { transitive = false }
+	implementation files("libs/xaerominimap-fabric-26.2-26.4.2.jar", "libs/xaeroworldmap-fabric-26.2-1.44.2.jar")
+	// Lite: no in-game settings screen, so no Mod Menu dependency.
+	compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+	testImplementation "org.junit.jupiter:junit-jupiter:5.12.0"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.12.0"
+	testRuntimeOnly files("libs/xaerominimap-fabric-26.2-26.4.2.jar", "libs/xaeroworldmap-fabric-26.2-1.44.2.jar")
+}
+
+tasks.withType(Test).configureEach {
+	useJUnitPlatform()
+	def releasePackage = System.getProperty("xaeroFind.releasePackage")
+	if (releasePackage != null) {
+		systemProperty "xaeroFind.releasePackage", releasePackage
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.compilerArgs << "-Xlint:deprecation"
+}
+
+processResources {
+	exclude "assets/oleda/waypoints.bin", "assets/oleda/waypoints.meta.json", "assets/oleda/worldgen.xfg"
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") { expand "version": version }
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+base {
+	archivesName = 'Oleda-26.3'
+}
+
+// shade 隐身:第三方库与内嵌 Baritone 源码统一重定位,产物中原包名零残留。
+// 26.x 产物即 mojmap 可读名(与线上可跑 jar 实测一致),无需 remap;
+// 直接让 shadowJar 输出最终文件名,停掉原 jar 任务避免同名竞写。
+tasks.named('jar') { enabled = false }
+
+tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+	configurations = [project.configurations.shade]
+	// Instantiate our private WebP SPI explicitly; do not register it with other mods.
+	exclude 'META-INF/services/javax.imageio.spi.ImageReaderSpi'
+	exclude 'META-INF/services/javax.imageio.spi.ImageInputStreamSpi'
+	exclude 'META-INF/services/javax.imageio.spi.ImageOutputStreamSpi'
+	archiveClassifier.set('')
+	relocate 'org.tukaani.xz', 'cn.oleda.find.libs.xz'
+	relocate 'com.twelvemonkeys', 'cn.oleda.find.libs.twelvemonkeys'
+	relocate 'baritone', 'cn.oleda.find.libs.baritone'
+	relocate 'net.sourceforge.pinyin4j', 'cn.oleda.find.libs.pinyin4j'
+	// The release jar is the trust root used by IntegrityCheck. Generate the
+	// manifest from the final relocated classes and inject it after ShadowJar has
+	// finished, so the shipped bytes and the checked bytes are identical.
+	doLast {
+		def jarFile = archiveFile.get().asFile
+		def tempFile = new File(jarFile.parentFile, jarFile.name + '.integrity.tmp')
+		def manifestEntryName = 'assets/oleda/integrity.json'
+		def hashes = new java.util.TreeMap<String, String>()
+		def sourceZip = new java.util.zip.ZipFile(jarFile)
+		try {
+			if (sourceZip.getEntry('assets/oleda/session_pub.txt') == null) {
+				throw new GradleException('release jar is missing assets/oleda/session_pub.txt')
+			}
+			sourceZip.entries().each { entry ->
+				def name = entry.name
+				boolean protectedClass = !entry.directory && name.endsWith('.class')
+				if (!protectedClass) return
+				def digest = java.security.MessageDigest.getInstance('SHA-256')
+				sourceZip.getInputStream(entry).withCloseable { input ->
+					byte[] buffer = new byte[8192]
+					int read
+					while ((read = input.read(buffer)) >= 0) {
+						if (read > 0) digest.update(buffer, 0, read)
+					}
+				}
+				def hex = digest.digest().collect { String.format('%02x', it & 0xff) }.join()
+				hashes.put(name.substring(0, name.length() - '.class'.length()), hex)
+			}
+		} finally {
+			sourceZip.close()
+		}
+		if (hashes.isEmpty() || !hashes.containsKey('cn/oleda/find/secure/IntegrityCheck')) {
+			throw new GradleException('failed to index Oleda classes for integrity.json')
+		}
+		def manifest = groovy.json.JsonOutput.toJson([v: 1, classes: hashes])
+		sourceZip = new java.util.zip.ZipFile(jarFile)
+		try {
+			new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(tempFile.toPath())).withCloseable { output ->
+				sourceZip.entries().each { entry ->
+					if (entry.name == manifestEntryName) return
+					def copied = new java.util.zip.ZipEntry(entry.name)
+					copied.time = entry.time
+					copied.comment = entry.comment
+					output.putNextEntry(copied)
+					if (!entry.directory) {
+						sourceZip.getInputStream(entry).withCloseable { input -> input.transferTo(output) }
+					}
+					output.closeEntry()
+				}
+				def generated = new java.util.zip.ZipEntry(manifestEntryName)
+				generated.time = 315532800000L
+				output.putNextEntry(generated)
+				output.write(manifest.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+				output.closeEntry()
+			}
+		} finally {
+			sourceZip.close()
+		}
+		try {
+			java.nio.file.Files.move(tempFile.toPath(), jarFile.toPath(),
+					java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+		} finally {
+			if (tempFile.exists()) tempFile.delete()
+		}
+	}
+}
+
+// runClient 加载的是尚未经过 shadowJar 重定位的源码类；运行前将其 Mixin 包名切回源码包。
+// 结束后从源文件恢复中间资源，避免开发运行配置进入后续发布 Jar。
+def runClientMixinResource = layout.buildDirectory.file('resources/main/oleda-baritone.mixins.json').get().asFile
+def sourceMixinResource = file('src/main/resources/oleda-baritone.mixins.json')
+def restoreRunClientMixinConfig = tasks.register('restoreRunClientMixinConfig') {
+	doLast {
+		if (runClientMixinResource.exists() && sourceMixinResource.exists()) {
+			java.nio.file.Files.copy(sourceMixinResource.toPath(), runClientMixinResource.toPath(),
+					java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+		}
+	}
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+	doFirst {
+		if (runClientMixinResource.exists()) {
+			runClientMixinResource.setText(
+				runClientMixinResource.getText('UTF-8').replace(
+						'cn.oleda.find.libs.baritone.', 'baritone.'),
+				'UTF-8')
+		}
+	}
+	finalizedBy restoreRunClientMixinConfig
+}

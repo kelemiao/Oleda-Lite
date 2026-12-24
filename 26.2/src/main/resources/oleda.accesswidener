@@ -1,0 +1,13 @@
+accessWidener v2 official
+
+accessible method net/minecraft/client/renderer/rendertype/RenderType create (Ljava/lang/String;Lnet/minecraft/client/renderer/rendertype/RenderSetup;)Lnet/minecraft/client/renderer/rendertype/RenderType;
+accessible field net/minecraft/client/renderer/RenderPipelines LINES_SNIPPET Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;
+# 自绘界面所需的三条,与 1.21.11 一致(历史上为内嵌 Cloth 合并进来;Cloth 已移除,条目原样保留)
+accessible field net/minecraft/client/gui/components/Button onPress Lnet/minecraft/client/gui/components/Button$OnPress;
+mutable field net/minecraft/client/gui/components/Button onPress Lnet/minecraft/client/gui/components/Button$OnPress;
+accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platform/InputConstants$Key;
+# 三叉戟第一人称蓄力视觉:LivingEntity using-FLAGS 手动同步(渲染器姿态门,client startUsingItem 不走同步)
+accessible method net/minecraft/world/entity/LivingEntity setLivingEntityFlag (IZ)V
+# 运镜藏 HUD(与 26.3 相同: 放开 Hud.isHidden;代码侧走 HudHide 反射)
+accessible field net/minecraft/client/gui/Hud isHidden Z
+mutable field net/minecraft/client/gui/Hud isHidden Z

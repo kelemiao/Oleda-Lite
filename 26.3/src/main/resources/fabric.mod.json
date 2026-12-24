@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "oleda",
+	"version": "${version}",
+	"name": "Oleda Lite",
+	"description": "欧乐达轻量版：本地飞行、GTA 转场、/xtp 与 /xfind。连接服务器并通过校验后解锁结构索引与中转。",
+	"authors": [
+		"kelemiao",
+		"HayComrade",
+		"sd_dt",
+		"k1nse_",
+		"ChuLucas_"
+	],
+	"license": "CC0-1.0 AND LGPL-3.0-or-later AND BSD-3-Clause",
+	"icon": "assets/oleda/icon.png",
+	"accessWidener": "oleda.accesswidener",
+	"mixins": [
+		"oleda.mixins.json",
+		"oleda-baritone.mixins.json"
+	],
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"cn.oleda.find.OledaFind"
+		],
+		"main": []
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": ">=26.3 <26.4",
+		"java": ">=25",
+		"fabric-api": ">=0.165.0"
+	}
+}

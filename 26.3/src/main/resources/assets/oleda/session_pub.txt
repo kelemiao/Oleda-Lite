@@ -1,0 +1,5 @@
+# 欧乐达会话签名公钥(Ed25519,SPKI DER base64)。
+# 对应私钥只保存在 bot 服务器 .runtime/oleda-session/signing-key.pem;
+# 会话响应带此密钥签名,客户端验签失败即整包丢弃(防伪服务器下发调参/数据密钥)。
+# 轮换 = 服务器重新生成密钥对 + 用新公钥发一次 mod 版本。
+MCowBQYDK2VwAyEANoWdEa1Y+iPRclo2FFvwoEydSuy9EMzEOVkmH6rgD8c=

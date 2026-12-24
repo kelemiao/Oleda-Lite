@@ -1,0 +1,13 @@
+.gradle/
+build/
+run/
+tmp-api2/
+*.log
+libs/*.jar
+
+# 2026-12-12 清理：运行日志、临时目录、退役封装目录与逐版本封装产物不入库
+logs/
+.tmp/
+__pycache__/
+.retired-versionpacks/
+tools/versionpack-*/
